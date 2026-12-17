@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tas Beres · Semester Tenang</title>
+<meta name="description" content="Tas Beres merapikan info grup kelas jadi checklist WhatsApp malam untuk seisi rumah.">
+<meta name="theme-color" content="#5B4BD6">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="img/ikon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tas Beres">
+<link rel="preload" href="fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/tas-3d.webp" as="image">
+<link rel="stylesheet" href="css/app.css?v=1.1.0">
+</head>
+<body>
+<div id="bilah" aria-hidden="true"></div>
+<div id="app"><div class="masuk"><div class="kotak" style="text-align:center"><img class="hero-img" src="img/tas-3d.webp" alt="" width="170" height="170"><p class="kecil">Memuat Tas Beres…</p></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:20px">Tas Beres membutuhkan JavaScript.</p></noscript>
+<script src="js/config.js?v=1.1.0"></script>
+<script src="js/ikon.js?v=1.1.0" defer></script>
+<script src="js/inti.js?v=1.1.0" defer></script>
+<script src="js/halaman.js?v=1.1.0" defer></script>
+<script src="js/admin.js?v=1.1.0" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  App.mulai();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
+});
+</script>
+</body>
+</html>

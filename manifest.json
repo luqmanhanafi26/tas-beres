@@ -1,0 +1,16 @@
+{
+  "name": "Tas Beres · Semester Tenang",
+  "short_name": "Tas Beres",
+  "description": "Info grup kelas jadi checklist WhatsApp malam untuk seisi rumah.",
+  "lang": "id",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF7F3",
+  "theme_color": "#5B4BD6",
+  "icons": [
+    { "src": "img/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
