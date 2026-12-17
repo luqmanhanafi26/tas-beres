@@ -4,6 +4,6 @@
  * Jangan menaruh token/API key apa pun di sini: semua rahasia ada di Script Properties server.
  */
 window.CONFIG = {
-  GAS_API_URL: '',
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxFblEITHXrsrhdFkdGYwPXuNNEjlq2oQKWCybo1I4p8DTW-x7lWk1-OzfnsfcSbPSLfw/exec',
   VERSI: '1.1.0'
 };
