@@ -107,11 +107,22 @@ function kompresFoto(file, maks) {
   });
 }
 
+/* Muat skrip pustaka sekali saja, saat dibutuhkan (mis. pembuat/pembaca QR) */
+var _muatJs = {};
+function muatJs(src) {
+  if (!_muatJs[src]) _muatJs[src] = new Promise(function (ok, gagal) {
+    var s = document.createElement('script'); s.src = src; s.async = true;
+    s.onload = function () { ok(); }; s.onerror = function () { delete _muatJs[src]; gagal(new Error('Gagal memuat pustaka. Periksa koneksi.')); };
+    document.head.appendChild(s);
+  });
+  return _muatJs[src];
+}
+
 /* ============================== API ============================== */
 var BACA = {};
 function aksiBaca(d) { d.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('auth.boot beranda.data kalender.data keluarga.data tagihan.list checklist.pratinjau langganan.data tempel.antrean info.publik pengasuh.lihat ' +
-  'admin.ringkasan admin.keluarga admin.log admin.pembayaran admin.garansi admin.pengaturan admin.ekspor ai.list notif.kuras admin.metode admin.promo promo.cek');   // notif.kuras tidak mengubah data tampilan → jangan basikan cache
+  'admin.ringkasan admin.keluarga admin.log admin.pembayaran admin.garansi admin.pengaturan admin.ekspor ai.list notif.kuras admin.metode admin.promo promo.cek bayar.siapkan');   // notif.kuras tidak mengubah data tampilan → jangan basikan cache
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);
 var API = {
@@ -213,8 +224,17 @@ var Data = {
     this.epoch++; var c = this.c, self = this;
     Object.keys(c).forEach(function (k) { c[k].basi = true; c[k].tulis = true; });
     (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; });
-    this.simpan();
+    this.simpan(); this.segarkanLatar();
   },
+  // Revisi 2 (kecepatan): setelah menulis, segarkan di latar (1 batch) data yang baru dipakai,
+  // agar pindah menu berikutnya langsung tampil tanpa menunggu server.
+  LEWATI_LATAR: { 'admin.ekspor': 1, 'notif.kuras': 1, 'info.publik': 1, 'bayar.siapkan': 1, 'promo.cek': 1, 'auth.boot': 1 },
+  segarkanLatar: debounce(function () {
+    var self = Data;
+    Object.keys(self.c).filter(function (k) { return self.c[k].tulis && self.dipakai[k] && !self.inflight[k] && !self.LEWATI_LATAR[k.split('|')[0]]; })
+      .sort(function (a, b) { return self.c[b].t - self.c[a].t; }).slice(0, 8)
+      .forEach(function (k) { var i = k.indexOf('|'), p; try { p = JSON.parse(k.slice(i + 1)); } catch (e) { return; } self._jaringan(k.slice(0, i), p, k, true); });
+  }, 700),
   hapusSemua: function () { this.c = {}; this.inflight = {}; this.epoch++; try { sessionStorage.removeItem('swr_' + Sesi.uid); localStorage.removeItem('swrl_' + Sesi.uid); } catch (e) { } },
   prefetch: function (daftar, segera) {
     var self = this, f = function () { daftar.forEach(function (x) { var k = self.kunci(x[0], x[1]); if (!self.c[k] && !self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true); }); };

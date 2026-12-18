@@ -99,19 +99,38 @@ Router.daftar('admin-bayar', {
   render: function (ctx) {
     var st = ctx.st; st.f = st.f == null ? 'menunggu_verifikasi' : st.f;
     return ambilSemua(this).then(function (h) {
-      var semua = h[0], rows = semua.filter(function (b) { return !st.f || b.status === st.f || (st.f === 'refund' && b.refund); });
+      var semua = h[0], cocok = function (b, f) { return !f || (f === 'nonaktif' ? !b.kel_aktif : b.status === f || (f === 'refund' && b.refund)); }, rows = semua.filter(function (b) { return cocok(b, st.f); });
       var total = semua.filter(function (b) { return b.status === 'lunas' && String(b.dibayar).slice(0, 7) === App.boot.hariIni.slice(0, 7); }).reduce(function (s, b) { return s + b.nominal; }, 0);
       ctx.el.innerHTML = kepalaHal('Pembayaran', 'Verifikasi bukti transfer · atur QRIS & rekening di Metode Bayar', '<span class="pil mint">Bulan ini ' + rpSingkat(total) + '</span>') +
-        '<div class="chips">' + [['menunggu_verifikasi', 'Perlu verifikasi'], ['menunggu_bayar', 'Menunggu bayar'], ['lunas', 'Lunas'], ['refund', 'Refund'], ['ditolak', 'Ditolak'], ['', 'Semua']].map(function (x) {
-          var n = semua.filter(function (b) { return !x[0] || b.status === x[0] || (x[0] === 'refund' && b.refund); }).length;
+        '<div class="chips">' + [['menunggu_verifikasi', 'Perlu verifikasi'], ['lunas', 'Lunas'], ['refund', 'Refund'], ['ditolak', 'Ditolak'], ['nonaktif', 'Customer tidak aktif'], ['', 'Semua']].map(function (x) {
+          var n = semua.filter(function (b) { return cocok(b, x[0]); }).length;
           return '<button class="chip' + (st.f === x[0] ? ' aktif' : '') + '" data-aksi="f" data-f="' + x[0] + '">' + x[1] + ' · ' + n + '</button>';
         }).join('') + '</div><section class="kartu mt12">' + tabelAdm(['Keluarga', 'Produk', 'Nominal', 'Dibuat', 'Status', 'Bukti', 'Aksi'], rows.map(function (b) {
-          var aksi = b.status === 'menunggu_verifikasi' || b.status === 'menunggu_bayar' ? '<div class="flex"><button class="btn kecil mint" data-aksi="setuju" data-id="' + b.id + '">Setujui</button><button class="btn kecil bahaya" data-aksi="tolak" data-id="' + b.id + '">Tolak</button></div>'
+          var aksi = b.status === 'menunggu_verifikasi' ? '<div class="flex"><button class="btn kecil mint" data-aksi="setuju" data-id="' + b.id + '">Setujui</button><button class="btn kecil bahaya" data-aksi="tolak" data-id="' + b.id + '">Tolak</button></div>'
             : b.refund === 'diminta' ? '<div class="flex"><button class="btn kecil" data-aksi="refund" data-s="selesai" data-id="' + b.id + '">Refund selesai</button><button class="btn kecil sekunder" data-aksi="refund" data-s="ditolak" data-id="' + b.id + '">Tolak</button></div>' : (b.refund ? '<span class="cap">Refund ' + esc(b.refund) + '</span>' : '');
-          return ['<b>' + esc(b.keluarga) + '</b>', esc(b.nama) + (b.promo ? '<br><span class="pil mint">' + ic('tag', 'sm') + ' ' + esc(b.promo) + '</span>' : '') + (b.metode_dipakai ? '<br><span class="cap">' + esc(b.metode_dipakai) + '</span>' : ''), '<span class="num">' + rp(b.nominal) + '</span>', '<span class="cap">' + esc(String(b.dibuat).slice(0, 16).replace('T', ' ')) + '</span>', pilStatus(b.status),
+          // Revisi 2: hapus pembayaran customer yang sudah tidak aktif / tidak berlangganan
+          if (b.boleh_hapus && b.refund !== 'diminta') aksi += '<button class="btn kecil garis bahaya-garis" data-aksi="hapus" data-id="' + b.id + '" aria-label="Hapus pembayaran ' + esc(b.keluarga) + '">' + ic('trash', 'sm') + ' Hapus</button>';
+          return ['<b>' + esc(b.keluarga) + '</b>' + (b.kel_aktif ? '' : '<br><span class="pil abu">Tidak aktif</span>'), esc(b.nama) + (b.promo ? '<br><span class="pil mint">' + ic('tag', 'sm') + ' ' + esc(b.promo) + '</span>' : '') + (b.metode_dipakai ? '<br><span class="cap">' + esc(b.metode_dipakai) + '</span>' : ''), '<span class="num">' + rp(b.nominal) + '</span>', '<span class="cap">' + esc(String(b.dibuat).slice(0, 16).replace('T', ' ')) + '</span>', pilStatus(b.status),
             b.bukti_url ? '<a href="' + esc(b.bukti_url) + '" target="_blank" rel="noopener">' + ic('eye', 'sm') + ' Lihat</a>' : '<span class="cap">—</span>', aksi];
-        }), 'Tidak ada pembayaran di filter ini.') + '</section><p class="cap mt12">Nominal sudah termasuk kode unik 3 digit untuk mencocokkan mutasi rekening. Menyetujui = paket aktif + WA konfirmasi ke Bunda.</p>';
+        }), 'Tidak ada pembayaran di filter ini.') + '</section><p class="cap mt12">Nominal sudah termasuk kode unik 3 digit untuk mencocokkan mutasi rekening. Menyetujui = paket aktif + WA konfirmasi ke Bunda. Tombol Hapus hanya muncul untuk customer yang sudah tidak aktif.</p>';
       ctx.aksi('f', function (t) { st.f = t.dataset.f; ctx.ulang(); });
+      ctx.aksi('hapus', function (t) {
+        var b = semua.filter(function (x) { return x.id === t.dataset.id; })[0]; if (!b) return;
+        var lain = semua.filter(function (x) { return x.kid === b.kid && x.boleh_hapus; }).length;
+        var pendiri = b.status === 'lunas' && b.produk === 'semester_pendiri';
+        var l = lembar({ judul: 'Hapus pembayaran', isi: '<p class="kecil"><b>' + esc(b.keluarga) + '</b> sudah tidak berlangganan. Catatan pembayaran yang dihapus tidak bisa dikembalikan, dan foto bukti bayarnya ikut dibuang dari Drive.</p>' +
+          '<div class="kartu" style="margin:12px 0 0;background:var(--krem)"><p class="tebal" style="margin:0">' + esc(b.nama) + ' · ' + rp(b.nominal) + '</p><p class="cap" style="margin:2px 0 0">' + esc(String(b.dibuat).slice(0, 10)) + ' · ' + esc(b.status.replace('_', ' ')) + '</p></div>' +
+          (pendiri ? '<div class="banner kuning mt12"><p class="kecil">Ini pembayaran lunas paket pendiri. Menghapusnya membuat 1 kursi pendiri kembali tersedia.</p></div>' : '') +
+          '<span class="galat" id="gHb" hidden></span>',
+          kaki: (lain > 1 ? '<button class="btn sekunder" data-semua>Hapus semua (' + lain + ')</button>' : '<button class="btn sekunder" data-tutup>Batal</button>') + '<button class="btn bahaya" data-ok>Hapus ini</button>' });
+        function jalan(btn, p) {
+          var g = l.el.querySelector('#gHb'); g.hidden = true;
+          tombolSibuk(btn, function () { return T('admin.hapusBayar', p, { sesudah: [['admin.pembayaran', {}]] }); })
+            .then(function (r) { l.tutup(); toast((r && r.dihapus > 1 ? r.dihapus + ' pembayaran' : 'Pembayaran') + ' dihapus', 'ok'); ctx.ulang(); }, function (e) { g.textContent = e.message; g.hidden = false; });
+        }
+        l.el.querySelector('[data-ok]').onclick = function () { jalan(this, { id: b.id }); };
+        var s = l.el.querySelector('[data-semua]'); if (s) s.onclick = function () { jalan(this, { kid: b.kid }); };
+      });
       ctx.aksi('setuju', function (t) {
         var b = semua.filter(function (x) { return x.id === t.dataset.id; })[0];
         konfirmasi('Setujui pembayaran?', esc(b.keluarga) + ' · ' + esc(b.nama) + ' · <b>' + rp(b.nominal) + '</b>. Pastikan dana sudah masuk ke rekening.', { ok: 'Setujui' }).then(function (y) {
@@ -140,12 +159,12 @@ Router.daftar('admin-metode', {
       var rows = h[0];
       ctx.el.innerHTML = kepalaHal('Metode Bayar', 'QRIS, rekening bank, dan e-wallet yang tampil saat Bunda membayar', '<button class="btn kecil" data-aksi="baru">' + ic('plus', 'sm') + ' Metode</button>') +
         (rows.length ? '<section class="grid2">' + rows.map(function (m, i) {
-          return '<article class="kartu" style="margin:0"><div class="antara"><div><p class="tebal" style="margin:0">' + esc(m.nama) + '</p><div class="flex mt8"><span class="pil ungu">' + esc(m.jenis_label) + '</span>' + (m.aktif ? '<span class="pil mint">Tampil</span>' : '<span class="pil abu">Disembunyikan</span>') + '</div></div>' +
+          return '<article class="kartu" style="margin:0"><div class="antara"><div><p class="tebal" style="margin:0">' + esc(m.nama) + '</p><div class="flex mt8"><span class="pil ungu">' + esc(m.jenis_label) + '</span>' + (m.aktif ? '<span class="pil mint">Tampil</span>' : '<span class="pil abu">Disembunyikan</span>') + (m.jenis === 'qris' ? (m.qris_payload ? '<span class="pil biru">QRIS dinamis</span>' : '<span class="pil kuning">QRIS statis</span>') : '') + '</div></div>' +
             '<div class="flex">' + (i > 0 ? '<button class="btn-ikon datar" data-aksi="naik" data-i="' + i + '" aria-label="Naikkan urutan">' + ic('up', 'sm') + '</button>' : '') + '<button class="btn-ikon datar" data-aksi="ubah" data-id="' + m.id + '" aria-label="Ubah ' + esc(m.nama) + '">' + ic('edit', 'sm') + '</button></div></div>' +
             (m.nomor ? '<p class="kecil mt8" style="margin-bottom:0"><span class="salin-no">' + esc(m.nomor) + '</span>' + (m.atas_nama ? ' · a.n. ' + esc(m.atas_nama) : '') + '</p>' : '') +
             (m.gambar ? '<img class="gambar-pratinjau mt8" src="' + m.gambar + '" alt="' + esc(m.nama) + '">' : '') + (m.petunjuk ? '<p class="cap mt8" style="margin-bottom:0">' + esc(m.petunjuk) + '</p>' : '') + '</article>';
         }).join('') + '</section>' : '<section class="kartu">' + kosong('Belum ada metode bayar. Tambahkan QRIS (unggah gambarnya) atau rekening bank agar Bunda bisa membayar.', '<button class="btn" data-aksi="baru">' + ic('plus', 'sm') + ' Tambah metode</button>') + '</section>') +
-        '<p class="cap mt12">Gambar QRIS disimpan privat di Google Drive Anda dan hanya dikirim ke Bunda yang sedang membayar. Urutan di sini = urutan tampil.</p>';
+        '<p class="cap mt12">Gambar QRIS disimpan privat di Google Drive Anda. QRIS dinamis: isi QRIS dibaca otomatis dari gambar, lalu nominal tagihan (termasuk kode unik & promo) langsung tertanam di QR yang dilihat Bunda. Urutan di sini = urutan tampil.</p>';
       ctx.aksi('baru', function () { formMetode({}, function () { ctx.ulang(); }); });
       ctx.aksi('ubah', function (t) { formMetode(rows.filter(function (m) { return m.id === t.dataset.id; })[0], function () { ctx.ulang(); }); });
       ctx.aksi('naik', function (t) {
@@ -164,21 +183,40 @@ function formMetode(m, selesai) {
     '<label class="field"><span>Atas nama</span><input class="input" name="atas_nama" value="' + esc(m.atas_nama || '') + '" maxlength="60"></label></div>' +
     '<div class="field"><span id="lblGambar">Gambar QRIS</span><div class="flex bungkus"><label class="btn sekunder kecil" style="cursor:pointer">' + ic('upload', 'sm') + ' <span>Pilih gambar</span><input type="file" accept="image/*" id="gbr" hidden></label>' +
     (m.punya_gambar ? '<button type="button" class="btn garis kecil" id="hapusGbr">Hapus gambar</button>' : '') + '</div><img class="gambar-pratinjau mt8" id="pratinjau" alt="Pratinjau"' + (m.gambar ? ' src="' + m.gambar + '"' : ' hidden') + '></div>' +
+    '<div id="bQris" class="qris-baca"><div class="banner mt8" id="stQris"></div><details class="mt8"><summary class="cap" style="cursor:pointer">Isi QRIS (terbaca otomatis dari gambar)</summary>' +
+    '<textarea class="input mt8" name="qris_payload" id="qrisIsi" rows="3" spellcheck="false" style="font-family:monospace;font-size:12px;min-height:72px" placeholder="000201010211...">' + esc(m.qris_payload || '') + '</textarea></details></div>' +
     '<label class="field"><span>Petunjuk (opsional)</span><input class="input" name="petunjuk" value="' + esc(m.petunjuk || '') + '" placeholder="Scan dengan aplikasi bank atau e-wallet apa saja" maxlength="300"></label>' +
     '<label class="antara"><span class="tebal">Tampilkan ke Bunda</span><input type="checkbox" class="toggle" name="aktif"' + (m.aktif === false ? '' : ' checked') + '></label>' +
     '<span class="galat" id="gMe" hidden></span></form>',
     kaki: (m.id ? '<button class="btn bahaya" data-hapus>' + ic('trash', 'sm') + '</button>' : '<button class="btn sekunder" data-tutup>Batal</button>') + '<button class="btn" data-ok>Simpan</button>' });
   var f = l.el.querySelector('#fMe'), pr = l.el.querySelector('#pratinjau');
-  function atur() { var j = f.jenis.value; l.el.querySelector('#bNomor').hidden = j === 'qris'; l.el.querySelector('#lblGambar').textContent = j === 'qris' ? 'Gambar QRIS (wajib)' : 'Gambar / logo (opsional)'; }
+  var stQ = l.el.querySelector('#stQris'), isiQ = l.el.querySelector('#qrisIsi');
+  function statusQris(pesan, jenis) { stQ.className = 'banner mt8 ' + (jenis || ''); stQ.innerHTML = '<p class="kecil" style="margin:0">' + pesan + '</p>'; }
+  function cekIsi() {
+    var v = isiQ.value.trim();
+    if (!v) return statusQris(m.punya_gambar || gambar ? 'Isi QRIS belum terbaca. Bunda akan melihat gambar QRIS statis dan mengetik nominal sendiri. Unggah gambar yang lebih jelas agar QRIS dinamis aktif.' : 'Unggah gambar QRIS. Isinya dibaca otomatis agar nominal bisa tertanam di QR (QRIS dinamis).', 'kuning');
+    var nm = namaQris(v);
+    statusQris(nm === null ? 'Isi QRIS tidak valid. Coba unggah gambar yang lebih jelas.' : ic('checkc', 'sm') + ' QRIS dinamis aktif' + (nm ? ' · ' + esc(nm) : '') + '. Nominal tagihan otomatis tertanam saat Bunda membayar.', nm === null ? 'merah' : 'mint');
+  }
+  isiQ.oninput = cekIsi;
+  function atur() { var j = f.jenis.value; l.el.querySelector('#bNomor').hidden = j === 'qris'; l.el.querySelector('#bQris').hidden = j !== 'qris'; l.el.querySelector('#lblGambar').textContent = j === 'qris' ? 'Gambar QRIS (wajib)' : 'Gambar / logo (opsional)'; if (j === 'qris') cekIsi(); }
   f.jenis.onchange = atur; atur();
   l.el.querySelector('#gbr').onchange = function () {
     var fl = this.files[0]; if (!fl) return;
-    kompresFoto(fl, 900).then(function (url) { gambar = url; hapusGambar = false; pr.src = url; pr.hidden = false; }, galatKe);
+    kompresFoto(fl, 900).then(function (url) { gambar = url; hapusGambar = false; pr.src = url; pr.hidden = false; if (f.jenis.value === 'qris') cekIsi(); }, galatKe);
+    if (f.jenis.value === 'qris') {
+      statusQris('Membaca isi QRIS dari gambar…');
+      bacaQrDariFile(fl).then(function (teks) {
+        if (teks && namaQris(teks) !== null) { isiQ.value = teks; cekIsi(); }
+        else { isiQ.value = ''; statusQris('Kode QRIS tidak terbaca dari gambar ini. Gambar tetap bisa dipakai sebagai QRIS statis, atau unggah foto/tangkapan layar QRIS yang lebih tajam.', 'kuning'); }
+      }, function () { isiQ.value = ''; cekIsi(); });
+    }
   };
-  var hg = l.el.querySelector('#hapusGbr'); if (hg) hg.onclick = function () { gambar = ''; hapusGambar = true; pr.hidden = true; pr.removeAttribute('src'); };
+  var hg = l.el.querySelector('#hapusGbr'); if (hg) hg.onclick = function () { gambar = ''; hapusGambar = true; pr.hidden = true; pr.removeAttribute('src'); isiQ.value = ''; cekIsi(); };
   l.el.querySelector('[data-ok]').onclick = function () {
     var d = bacaForm(f), g = l.el.querySelector('#gMe'); g.hidden = true;
     d.id = m.id; if (gambar) d.gambar = gambar; if (hapusGambar) d.hapusGambar = true;
+    d.qris_payload = d.jenis === 'qris' ? isiQ.value.trim() : '';
     if (d.jenis === 'qris') { d.nomor = ''; if (!gambar && (!m.punya_gambar || hapusGambar)) { g.textContent = 'Unggah gambar QRIS dulu.'; g.hidden = false; return; } }
     tombolSibuk(this, function () { return T('admin.metodeSimpan', d, { sesudah: [['admin.metode', {}]] }); }).then(function () { l.tutup(); toast('Metode bayar disimpan', 'ok'); selesai(); }, function (e) { g.textContent = e.message; g.hidden = false; });
   };
@@ -186,6 +224,47 @@ function formMetode(m, selesai) {
   if (hp) hp.onclick = function () { konfirmasi('Hapus ' + esc(m.nama) + '?', 'Metode ini tidak lagi tampil saat Bunda membayar. Gambarnya ikut dihapus dari Drive.', { ok: 'Hapus', bahaya: true }).then(function (y) {
     if (y) T('admin.metodeHapus', { id: m.id }, { sesudah: [['admin.metode', {}]] }).then(function () { l.tutup(); toast('Metode dihapus', 'ok'); selesai(); }, galatKe);
   }); };
+}
+
+/** Revisi 2: baca isi kode QR dari berkas gambar (BarcodeDetector bila ada, selain itu jsQR dimuat saat dibutuhkan). */
+function bacaQrDariFile(file) {
+  return new Promise(function (ok, gagal) {
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function () { URL.revokeObjectURL(url); ok(img); }; img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak bisa dibaca.')); };
+    img.src = url;
+  }).then(function (img) {
+    function kanvas(maks) {
+      var s = Math.min(1, maks / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+      var x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); return c;
+    }
+    function denganJsQR() {
+      return muatJs('js/lib/jsqr.min.js?v=' + CFG.VERSI).then(function () {
+        var hasil = '';
+        [1600, 900, 500].some(function (m) {
+          var c = kanvas(m), d = c.getContext('2d').getImageData(0, 0, c.width, c.height), r = jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+          if (r && r.data) { hasil = r.data; return true; } return false;
+        });
+        return hasil;
+      });
+    }
+    if ('BarcodeDetector' in window) {
+      return new BarcodeDetector({ formats: ['qr_code'] }).detect(kanvas(1600)).then(function (r) { return r && r[0] && r[0].rawValue ? r[0].rawValue : denganJsQR(); }, denganJsQR);
+    }
+    return denganJsQR();
+  });
+}
+/** Nama merchant (tag 59) dari isi QRIS; '' bila tak ada; null bila bukan QRIS yang utuh. */
+function namaQris(s) {
+  s = String(s || '').trim(); if (s.indexOf('000201') !== 0) return null;
+  var i = 0, nama = '';
+  while (i + 4 <= s.length) {
+    var id = s.substr(i, 2), n = Number(s.substr(i + 2, 2));
+    if (!/^\d\d$/.test(id) || isNaN(n) || i + 4 + n > s.length) return null;
+    if (id === '59') nama = s.substr(i + 4, n);
+    i += 4 + n;
+  }
+  return i === s.length && /6304[0-9A-Fa-f]{4}$/.test(s) ? nama : null;
 }
 
 /* ============================== KODE PROMO (Revisi 1) ============================== */

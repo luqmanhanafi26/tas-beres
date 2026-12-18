@@ -1,7 +1,7 @@
 /* sw.js — cache aset statis (cache-first + revalidasi latar). Panggilan API ke script.google.com TIDAK pernah di-cache. */
-var VERSI = 'tasberes-1.1.0';
-var ASET = ['./', 'index.html', 'pengasuh.html', 'manifest.json', 'css/app.css?v=1.1.0', 'js/config.js?v=1.1.0', 'js/ikon.js?v=1.1.0', 'js/inti.js?v=1.1.0',
-  'js/halaman.js?v=1.1.0', 'js/admin.js?v=1.1.0', 'js/pengasuh.js?v=1.1.0', 'fonts/plus-jakarta-sans.woff2', 'img/tas-3d.webp', 'img/mahkota-3d.webp', 'img/ikon-192.png'];
+var VERSI = 'tasberes-1.2.0';
+var ASET = ['./', 'index.html', 'pengasuh.html', 'manifest.json', 'css/app.css?v=1.2.0', 'js/config.js?v=1.2.0', 'js/ikon.js?v=1.2.0', 'js/inti.js?v=1.2.0',
+  'js/halaman.js?v=1.2.0', 'js/admin.js?v=1.2.0', 'js/pengasuh.js?v=1.2.0', 'js/lib/qrcode.min.js?v=1.2.0', 'fonts/plus-jakarta-sans.woff2', 'img/tas-3d.webp', 'img/mahkota-3d.webp', 'img/ikon-192.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== VERSI; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); }));

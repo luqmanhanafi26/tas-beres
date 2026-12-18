@@ -13,18 +13,22 @@
 <meta name="apple-mobile-web-app-title" content="Tas Beres">
 <link rel="preload" href="fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/tas-3d.webp" as="image">
-<link rel="stylesheet" href="css/app.css?v=1.1.0">
+<!-- Revisi 2 (kecepatan): buka koneksi ke server Apps Script lebih awal -->
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="dns-prefetch" href="https://script.googleusercontent.com">
+<link rel="stylesheet" href="css/app.css?v=1.2.0">
 </head>
 <body>
 <div id="bilah" aria-hidden="true"></div>
 <div id="app"><div class="masuk"><div class="kotak" style="text-align:center"><img class="hero-img" src="img/tas-3d.webp" alt="" width="170" height="170"><p class="kecil">Memuat Tas Beres…</p></div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px">Tas Beres membutuhkan JavaScript.</p></noscript>
-<script src="js/config.js?v=1.1.0"></script>
-<script src="js/ikon.js?v=1.1.0" defer></script>
-<script src="js/inti.js?v=1.1.0" defer></script>
-<script src="js/halaman.js?v=1.1.0" defer></script>
-<script src="js/admin.js?v=1.1.0" defer></script>
+<script src="js/config.js?v=1.2.0"></script>
+<script src="js/ikon.js?v=1.2.0" defer></script>
+<script src="js/inti.js?v=1.2.0" defer></script>
+<script src="js/halaman.js?v=1.2.0" defer></script>
+<script src="js/admin.js?v=1.2.0" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   App.mulai();
