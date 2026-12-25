@@ -4,7 +4,8 @@
  * Sesi (boot tersimpan → buka ulang tanpa menunggu), Router instan (skeleton hanya bila > 90 ms), dan komponen UI.
  */
 var CFG = window.CONFIG || {};
-var DEMO = !CFG.GAS_API_URL || /[?&]demo=1/.test(location.search);
+var DEMO_PAKSA = !CFG.GAS_API_URL || /[?&]demo=1/.test(location.search);
+var DEMO = DEMO_PAKSA || (function () { try { return sessionStorage.getItem('tb_mode_demo') === '1'; } catch (e) { return false; } })();
 
 /* ============================== UTIL ============================== */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -99,6 +100,26 @@ function kompresFoto(file, maks) {
         var url = c.toDataURL('image/jpeg', .82);
         if (url.length > 6800000) return gagal(new Error('Foto masih terlalu besar setelah dikompres.'));
         ok(url);
+      };
+      img.onerror = function () { gagal(new Error('Berkas bukan gambar.')); };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+/** Revisi 3: potong tengah & kecilkan foto anak menjadi persegi (280×280 JPEG) agar ringan dan proporsional. */
+function potongFotoPersegi(file, uk) {
+  uk = uk || 280;
+  return new Promise(function (ok, gagal) {
+    if (file.size > 15 * 1024 * 1024) return gagal(new Error('Foto terlalu besar.'));
+    var r = new FileReader();
+    r.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var sisi = Math.min(img.width, img.height), sx = (img.width - sisi) / 2, sy = (img.height - sisi) / 2;
+        var c = document.createElement('canvas'); c.width = uk; c.height = uk;
+        c.getContext('2d').drawImage(img, sx, sy, sisi, sisi, 0, 0, uk, uk);
+        ok(c.toDataURL('image/jpeg', .85));
       };
       img.onerror = function () { gagal(new Error('Berkas bukan gambar.')); };
       img.src = r.result;
@@ -354,7 +375,10 @@ var Shell = {
           : '<a href="#/' + x[0] + '" data-menu="' + x[0] + '">' + ic(x[1]) + '<span>' + x[2] + '</span></a>';
       }).join('') + '</nav>';
     var app = document.getElementById('app');
-    app.querySelector('[data-keluar]').onclick = function () { konfirmasi('Keluar dari Tas Beres?', 'Anda perlu memasukkan kode WhatsApp lagi untuk masuk.', { ok: 'Keluar' }).then(function (y) { if (y) { Sesi.hapus(); App.layarMasuk(); } }); };
+    app.querySelector('[data-keluar]').onclick = function () {
+      if (DEMO && CFG.GAS_API_URL) return Demo.keluarKeAsli();
+      konfirmasi('Keluar dari Tas Beres?', 'Anda perlu memasukkan kode WhatsApp lagi untuk masuk.', { ok: 'Keluar' }).then(function (y) { if (y) { Sesi.hapus(); App.layarMasuk(); } });
+    };
     var kk = app.querySelector('[data-keluar-kel]'); if (kk) kk.onclick = function () { App.bukaKeluarga(''); };
   },
   tandaiMenu: function (id) {
@@ -376,7 +400,7 @@ var App = {
   boot: null,
   halamanAwal: function () { var b = this.boot; if (!b) return 'beranda'; if (b.keluarga) return b.keluarga.status_setup !== 'selesai' && b.me.peran !== 'admin' ? 'mulai' : 'beranda'; return 'admin'; },
   mulai: function () {
-    if (DEMO) document.body.insertAdjacentHTML('beforeend', '<div class="demo-pita">MODE DEMO</div>');
+    Demo.pita();
     window.addEventListener('hashchange', function () { if (App.boot) Router.tampilkan(); });
     var s = Sesi.muat(), bootLama = s && Sesi.bootTersimpan();
     if (location.hash.indexOf('#/admin-masuk') === 0) return Layar.adminMasuk();
@@ -444,6 +468,39 @@ var Demo = {
       var out = JSON.parse(self.B.doPost({ postData: { contents: JSON.stringify(req) }, parameter: {} }).getContent());
       self.simpan(); return out;
     });
+  },
+  pita: function () {
+    var lama = document.getElementById('demoPita'); if (lama) lama.remove();
+    if (!DEMO) return;
+    var el = document.createElement('div'); el.id = 'demoPita'; el.className = 'demo-pita';
+    if (CFG.GAS_API_URL) {
+      el.innerHTML = '<span>AKUN DEMO ORANG TUA</span><button type="button" id="keluarDemo">Keluar</button>';
+      el.querySelector('#keluarDemo').onclick = function () { Demo.keluarKeAsli(); };
+    } else el.textContent = 'MODE DEMO';
+    document.body.appendChild(el);
+  },
+  /** Revisi 3: masuk akun demo orang tua (Bunda Rina) 1 klik tanpa daftar & tanpa menyentuh database produksi. */
+  masukOrtu: function () {
+    DEMO = true;
+    try { sessionStorage.setItem('tb_mode_demo', '1'); } catch (e) { }
+    Sesi.hapus();
+    return Sesi.masuk('demo.tokenBunda', {}).then(function () {
+      Demo.pita();
+      location.hash = '#/beranda';
+      App.pasang();
+      toast('Masuk akun demo Bunda Rina (data contoh)', 'ok');
+    });
+  },
+  keluarKeAsli: function () {
+    try { sessionStorage.removeItem('tb_mode_demo'); } catch (e) { }
+    Sesi.hapus();
+    if (CFG.GAS_API_URL) {
+      DEMO = false;
+      if (/[?&]demo=1/.test(location.search)) history.replaceState(null, '', location.pathname);
+    }
+    Demo.pita();
+    App.layarMasuk();
+    toast('Kembali ke halaman masuk', 'ok');
   },
   reset: function () { localStorage.removeItem('tb_demo_state'); Sesi.hapus(); location.href = location.pathname + location.search; }
 };

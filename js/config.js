@@ -5,5 +5,5 @@
  */
 window.CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxFblEITHXrsrhdFkdGYwPXuNNEjlq2oQKWCybo1I4p8DTW-x7lWk1-OzfnsfcSbPSLfw/exec',
-  VERSI: '1.2.0'
+  VERSI: '1.3.0'
 };

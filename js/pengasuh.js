@@ -18,7 +18,7 @@
     var d = data;
     el.innerHTML = '<header class="kepala"><div class="kiri"><div class="logo-bulat"><img src="img/tas-3d.webp" alt=""></div><div><h1 class="h-md">Halo, ' + esc(d.nama) + '</h1><p class="cap" style="margin:2px 0 0">Checklist dari ' + esc(d.bunda) + ' · ' + Tgl.indo(d.hariIni, true) + '</p></div></div></header>' +
       d.anak.map(function (a) {
-        return '<section class="kartu" style="margin-bottom:16px"><div class="flex" style="margin-bottom:12px"><span class="titik w w-' + a.warna + '"></span><h2 class="t-md">' + esc(a.nama) + '</h2></div>' +
+        return '<section class="kartu" style="margin-bottom:16px"><div class="flex" style="margin-bottom:12px">' + avatarAnak(a, 'md') + '<div><h2 class="t-md">' + esc(a.nama) + '</h2>' + (a.sekolah || a.kelas ? '<p class="cap" style="margin:2px 0 0">' + esc([a.sekolah, a.kelas].filter(Boolean).join(' · ')) + '</p>' : '') + '</div></div>' +
           d.centang.map(function (c) {
             var p = c.per.filter(function (x) { return x.anak_id === a.id; })[0] || {}, ya = !!p.waktu;
             return '<button class="btn-centang' + (ya ? ' ya' : '') + '" data-item="' + c.id + '" data-anak="' + a.id + '" aria-pressed="' + ya + '"><span>' + esc(c.label) + '</span><span class="kecil">' + (ya ? ic('checkc') + ' ' + jam(p.waktu) + (p.oleh ? ' · ' + esc(p.oleh) : '') : 'Ketuk jika sudah') + '</span></button>';

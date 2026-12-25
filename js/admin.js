@@ -268,7 +268,7 @@ function namaQris(s) {
 }
 
 /* ============================== KODE PROMO (Revisi 1) ============================== */
-var PRODUK_PROMO = [['semester_pendiri', 'Semester Pendiri'], ['semester_normal', 'Semester Normal'], ['bulanan', 'Bulanan'], ['anak_ketiga', 'Anak ke-3'], ['gadget', 'Modul Gadget'], ['setup_penuh', 'Setup Penuh']];
+var PRODUK_PROMO = [['semester_pendiri', 'Semester Pendiri'], ['semester_normal', 'Semester Normal'], ['bulanan', 'Bulanan'], ['anak_ketiga', 'Anak ke-3']];
 Router.daftar('admin-promo', {
   judul: 'Kode Promo', peran: ['admin'], muat: function () { return [['admin.promo', {}]]; },
   render: function (ctx) {
@@ -328,7 +328,7 @@ Router.daftar('admin-garansi', {
 var LABEL_SETTING = { APP_URL: 'URL app (GitHub Pages)', ADMIN_WA: 'Nomor WA admin', KURSI_PENDIRI: 'Jumlah kursi pendiri', HARGA_PENDIRI: 'Harga paket pendiri', HARGA_NORMAL: 'Harga paket normal',
   QRIS_URL: 'URL gambar QRIS', REKENING_INFO: 'Info rekening (opsional)', GATEWAY: 'Gerbang bayar', NOTIF_WA_AKTIF: 'WA aktif (1/0)', NOTIF_EMAIL_AKTIF: 'Email cadangan aktif (1/0)',
   JEDA_KIRIM_MENIT: 'Sebaran kirim (menit sebelum jam kirim)', FOTO_SIMPAN_HARI: 'Simpan foto (hari)', ARSIP_HARI: 'Arsip data lama (hari)', GARANSI_BATAS: 'Batas garansi (HH:MM)',
-  GARANSI_HARI_KREDIT: 'Kredit per keterlambatan (hari)', REFUND_MALAM: 'Batas refund (malam)' };
+  GARANSI_HARI_KREDIT: 'Kredit per keterlambatan (hari)', REFUND_MALAM: 'Batas garansi uang kembali (hari)' };
 Router.daftar('admin-atur', {
   judul: 'Pengaturan', peran: ['admin'], muat: function () { return [['admin.pengaturan', {}], ['ai.list', {}]]; },
   render: function (ctx) {
